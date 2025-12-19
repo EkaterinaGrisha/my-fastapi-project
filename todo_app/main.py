@@ -10,7 +10,7 @@ import os
 app = FastAPI(title="Froggy ToDo 🐸")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "todo.db")
+DB_PATH = "/app/data/todo.db"
 
 app.mount("/static", StaticFiles(directory=BASE_DIR), name="static")
 
@@ -22,6 +22,8 @@ def get_db():
     return conn
 
 def init_db():
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+
     conn = get_db()
     conn.execute("""
         CREATE TABLE IF NOT EXISTS items (
