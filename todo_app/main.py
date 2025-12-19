@@ -12,6 +12,7 @@ app = FastAPI(title="Froggy ToDo 🐸")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = "/app/data/todo.db"
 
+# Подключаем статические файлы
 app.mount("/static", StaticFiles(directory=BASE_DIR), name="static")
 
 # ---------- DATABASE ----------
@@ -23,7 +24,6 @@ def get_db():
 
 def init_db():
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-
     conn = get_db()
     conn.execute("""
         CREATE TABLE IF NOT EXISTS items (
@@ -135,91 +135,59 @@ def ui():
 <title>Froggy ToDo 🐸</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 <style>
-body {
-    background: #f0f4f8;
-    font-family: Segoe UI, sans-serif;
-}
-.header {
-    background: white;
-    padding: 30px;
-    text-align: center;
-    border-bottom: 5px solid #4CAF50;
-}
-.header img {
-    max-width: 320px;
-    width: 100%;
-    height: auto;
-}
-.card {
-    border-radius: 20px;
-    border: none;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.05);
-    height: 100%;
-}
-.completed {
-    text-decoration: line-through;
-    color: #9aa5b1;
-}
-.time {
-    font-size: 0.75rem;
-    color: #6b7280;
-}
+body { background: #f0f4f8; font-family: Segoe UI, sans-serif; }
+.header { background: white; padding: 30px; text-align: center; border-bottom: 5px solid #4CAF50; }
+.header img { max-width: 320px; width: 100%; height: auto; }
+.card { border-radius: 20px; border: none; box-shadow: 0 10px 25px rgba(0,0,0,0.05); height: 100%; }
+.completed { text-decoration: line-through; color: #9aa5b1; }
+.time { font-size: 0.75rem; color: #6b7280; }
 </style>
 </head>
-
 <body>
-
 <div class="header">
     <img src="/static/froggy_clown.png"
          onerror="this.src='https://via.placeholder.com/400x250?text=Frog'">
     <h2 class="mt-3">Froggy ToDo & Notes 🐸</h2>
 </div>
-
 <div class="container mt-4">
 <div class="row g-4">
-
 <div class="col-md-6">
 <div class="card p-4">
 <h4>🎯 Дела</h4>
-
 <input id="taskTitle" class="form-control mb-2" placeholder="Название">
 <input id="taskDesc" class="form-control mb-2" placeholder="Описание">
 <button class="btn btn-success w-100 mb-3" onclick="addTask()">Добавить</button>
-
 <ul id="taskList" class="list-group list-group-flush"></ul>
 </div>
 </div>
-
 <div class="col-md-6">
 <div class="card p-4">
 <h4>🧠 Мысли</h4>
-
-<textarea id="noteContent" class="form-control mb-2" rows="3"
-placeholder="Напиши мысль"></textarea>
+<textarea id="noteContent" class="form-control mb-2" rows="3" placeholder="Напиши мысль"></textarea>
 <button class="btn btn-primary w-100 mb-3" onclick="addNote()">Сохранить</button>
-
 <div id="noteList"></div>
 </div>
 </div>
-
 </div>
 </div>
 
 <script>
+const taskList = document.getElementById('taskList');
+const noteList = document.getElementById('noteList');
+
 async function loadData() {
     const tasks = await fetch('/items').then(r => r.json());
     taskList.innerHTML = tasks.map(t => `
         <li class="list-group-item d-flex justify-content-between">
             <div>
-                <input type="checkbox" ${t.completed ? 'checked' : ''}
+                <input type="checkbox" ${t.completed ? 'checked' : ''} 
                 onclick="toggleTask(${t.id}, '${t.title}', '${t.description}', ${t.completed})">
                 <span class="${t.completed ? 'completed' : ''}">
                     <b>${t.title}</b> ${t.description ? '— ' + t.description : ''}
                 </span>
                 <div class="time">${t.created_at}</div>
             </div>
-            <button class="btn btn-sm btn-outline-danger"
-            onclick="delTask(${t.id})">✖</button>
+            <button class="btn btn-sm btn-outline-danger" onclick="delTask(${t.id})">✖</button>
         </li>
     `).join('');
 
@@ -229,8 +197,7 @@ async function loadData() {
             <div>${n.content}</div>
             <div class="d-flex justify-content-between mt-2">
                 <span class="time">${n.created_at}</span>
-                <button class="btn btn-sm btn-outline-danger"
-                onclick="delNote(${n.id})">✖</button>
+                <button class="btn btn-sm btn-outline-danger" onclick="delNote(${n.id})">✖</button>
             </div>
         </div>
     `).join('');
@@ -241,10 +208,7 @@ async function addTask() {
     await fetch('/items', {
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
-            title: taskTitle.value,
-            description: taskDesc.value
-        })
+        body:JSON.stringify({title: taskTitle.value, description: taskDesc.value})
     });
     taskTitle.value = '';
     taskDesc.value = '';
@@ -255,9 +219,7 @@ async function toggleTask(id, title, description, completed) {
     await fetch('/items/' + id, {
         method:'PUT',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
-            title, description, completed: !completed
-        })
+        body:JSON.stringify({title, description, completed: !completed})
     });
     loadData();
 }
@@ -285,7 +247,6 @@ async function delNote(id) {
 
 loadData();
 </script>
-
 </body>
 </html>
 """
