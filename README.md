@@ -1,132 +1,97 @@
-# Froggy FastAPI Microservices 🐸
+# 🐸 Froggy FastAPI Microservices
 
-Проект содержит два микросервиса на FastAPI:  
-1. **ToDo-сервис** с поддержкой задач и заметок  
-2. **ShortURL-сервис** для сокращения ссылок и отслеживания кликов  
-
-Оба сервиса используют **SQLite** для хранения данных и Docker для контейнеризации с сохранением данных через **именованные тома**.
+Проект содержит два независимых микросервиса на FastAPI, упакованных в Docker-контейнеры. Данные сохраняются в базе **SQLite**, которая вынесена в **Docker Volumes**, что гарантирует их сохранность при перезапуске контейнеров.
 
 ---
 
-## Структура проекта
+## 📂 Структура проекта
 
-```
-
+```text
 my-fastapi-project/
 ├── todo_app/
-│   ├── main.py          # FastAPI приложение ToDo
-│   ├── Dockerfile       # Dockerfile для сборки образа
-│   ├── requirements.txt # зависимости
-│   └── static/          # изображения и UI элементы
+│   ├── main.py          # Приложение ToDo & Notes
+│   ├── Dockerfile       # Сборка образа ToDo
+│   ├── requirements.txt # Зависимости (fastapi, uvicorn, etc.)
+│   └── froggy_clown.png # Статика для UI
 ├── shorturl_app/
-│   ├── main.py          # FastAPI приложение ShortURL
-│   ├── Dockerfile       # Dockerfile для сборки образа
+│   ├── main.py          # Приложение ShortURL (Froggy Links)
+│   ├── Dockerfile       # Сборка образа ShortURL
 │   └── requirements.txt
+├── docker-compose.yml   # Файл для запуска всей системы одной командой
 └── README.md
 
-````
-
----
-
-## Функционал
-
-### ToDo-сервис
-
-Эндпоинты:
-
-- `POST /items` — создание задачи (title, description?, completed=false)  
-- `GET /items` — список всех задач  
-- `GET /items/{item_id}` — получить задачу по ID  
-- `PUT /items/{item_id}` — обновить задачу по ID  
-- `DELETE /items/{item_id}` — удалить задачу  
-- `POST /notes` — создание заметки  
-- `GET /notes` — список заметок  
-- `DELETE /notes/{note_id}` — удалить заметку  
-
-**UI:** простая веб-страница с Bootstrap, где можно управлять задачами и заметками.  
-
----
-
-### ShortURL-сервис
-
-Эндпоинты:
-
-- `POST /shorten` — создать короткую ссылку (JSON: `{ "url": "..." }`)  
-- `GET /{short_id}` — перенаправление на полный URL  
-- `GET /stats/{short_id}` — статистика кликов по ссылке  
-
-**UI:** веб-страница с полем для ввода длинной ссылки и кнопкой "GO", отображается короткая ссылка и количество кликов.  
-
----
-
-## Запуск локально
-
-### Через Python
-
-1. Перейти в директорию сервиса (`todo_app` или `shorturl_app`)  
-2. Установить зависимости:
-
-```bash
-pip install -r requirements.txt
-````
-
-3. Запустить приложение:
-
-```bash
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
-```
-
-4. Доступ к FastAPI документации: `http://localhost:8000/docs`
-5. Доступ к UI: `http://localhost:8000/`
-
----
-
-### Через Docker
-
-1. Создать тома для хранения данных:
-
-```bash
-docker volume create todo_data
-docker volume create shorturl_data
-```
-
-2. Сборка образов:
-
-```bash
-docker build -t <docker_login>/todo-service:latest todo_app
-docker build -t <docker_login>/shorturl-service:latest shorturl_app
-```
-
-3. Запуск контейнеров:
-
-```bash
-docker run -d -p 8000:80 -v todo_data:/app/data <docker_login>/todo-service:latest
-docker run -d -p 8001:80 -v shorturl_data:/app/data <docker_login>/shorturl-service:latest
-```
-
-4. Доступ через браузер (или GitHub Codespaces Preview):
-
-   * ToDo: `http://localhost:8000/`
-   * ShortURL: `http://localhost:8001/`
-
----
-
-## Публикация на Docker Hub
-
-После сборки можно пушить образы:
-
-```bash
-docker push <docker_login>/todo-service:latest
-docker push <docker_login>/shorturl-service:latest
 ```
 
 ---
 
-## Проверка работы
+## 🛠 Функционал сервисов
 
-1. Создать задачи и заметки в ToDo, короткие ссылки в ShortURL
-2. Перезапустить контейнеры (`docker restart <container_id>`)
-3. Проверить, что данные остались → тома Docker работают корректно
+### 1. ToDo & Notes Service (Порт 8000)
 
-Хочешь, чтобы я это сделал?
+Универсальный планировщик с двумя таблицами в БД.
+
+* **🎯 Дела**: Создание, отслеживание статуса (выполнено/нет) и удаление задач.
+* **🧠 Мысли**: Быстрые текстовые заметки.
+* **UI**: Веб-интерфейс на Bootstrap с лягушкой.
+* **API Docs**: `/docs` (Swagger).
+
+### 2. ShortURL Service — Froggy Links (Порт 8001)
+
+Сервис для сокращения ссылок с аналитикой.
+
+* **Сокращение**: Генерирует уникальный ID для длинных URL.
+* **Аналитика**: Считает количество кликов (переходов) по каждой ссылке.
+* **Безопасность**: Проверяет наличие протокола (http/https).
+* **Статистика**: Доступна по адресу `/stats/{short_id}`.
+
+---
+
+## 🚀 Быстрый запуск (Docker Compose)
+
+Это самый простой способ запустить оба сервиса сразу. В корне проекта выполните:
+
+```bash
+docker-compose up -d
+
 ```
+
+Система автоматически:
+
+1. Скачает готовые образы с моего Docker Hub.
+2. Создаст именованные тома `todo_data` и `shorturl_data`.
+3. Запустит сервисы на портах **8000** и **8001**.
+
+---
+
+## 🐳 Ручной запуск (Docker CLI)
+
+Если вы хотите запустить сервисы по отдельности:
+
+```bash
+# Запуск ToDo
+docker run -d -p 8000:80 -v todo_data:/app/data ekaterinagrisha/todo-service:latest
+
+# Запуск ShortURL
+docker run -d -p 8001:80 -v shorturl_data:/app/data ekaterinagrisha/shorturl-service:latest
+
+```
+
+---
+
+## 💾 Сохранение данных (Persistence)
+
+Данные хранятся в папке `/app/data/` внутри контейнеров, которая примонтирована к томам Docker. Чтобы убедиться в сохранности данных:
+
+1. Добавьте задачу в ToDo.
+2. Удалите контейнер: `docker rm -f <container_id>`.
+3. Запустите его снова.
+4. **Результат**: Ваша задача останется в списке, так как база данных лежит в Volume.
+
+---
+
+## 👩‍💻 Автор
+
+**Ekaterina Grisha**
+
+* Docker Hub: [ekaterinagrisha](https://www.google.com/search?q=https://hub.docker.com/u/ekaterinagrisha)
+* GitHub: https://github.com/EkaterinaGrisha
