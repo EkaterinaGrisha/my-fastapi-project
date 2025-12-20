@@ -57,7 +57,7 @@ docker-compose up -d
 
 Система автоматически:
 
-1. Скачает готовые образы с моего Docker Hub.
+1. Скачает готовые образы с Docker Hub.
 2. Создаст именованные тома `todo_data` и `shorturl_data`.
 3. Запустит сервисы на портах **8000** и **8001**.
 
@@ -93,5 +93,5 @@ docker run -d -p 8001:80 -v shorturl_data:/app/data ekaterinagrisha/shorturl-ser
 
 **Ekaterina Grisha**
 
-* Docker Hub: [ekaterinagrisha](https://www.google.com/search?q=https://hub.docker.com/u/ekaterinagrisha)
+* Docker Hub: https://hub.docker.com/repositories/ekaterinagrisha?_gl=1*19wgxq5*_gcl_au*MzYwMTU2NzgyLjE3NjYyMzM3NzA.*_ga*MTY3MTczNzYyOC4xNzY2MjMzNzg4*_ga_XJWPQMJYHQ*czE3NjYyNDQyNDUkbzMkZzEkdDE3NjYyNDUxMzYkajYwJGwwJGgw
 * GitHub: https://github.com/EkaterinaGrisha
