@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 import sqlite3
@@ -7,17 +7,19 @@ import string
 import os
 
 app = FastAPI(title="Froggy Links 🐸")
+
 DB_PATH = "/app/data/shorturl.db"
 
 def init_db():
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("""
-    CREATE TABLE IF NOT EXISTS urls (
-        short_id TEXT PRIMARY KEY, 
-        full_url TEXT NOT NULL,
-        clicks INTEGER DEFAULT 0
-    )
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    cur = conn.cursor()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS urls (
+            short_id TEXT PRIMARY KEY,
+            full_url TEXT NOT NULL,
+            clicks INTEGER DEFAULT 0
+        )
     """)
     conn.commit()
     conn.close()
@@ -27,53 +29,88 @@ init_db()
 class URLReq(BaseModel):
     url: str
 
-def generate_short_id(length=6):
+def generate_short_id(length: int = 6) -> str:
     chars = string.ascii_letters + string.digits
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    cur = conn.cursor()
     while True:
         short_id = ''.join(random.choice(chars) for _ in range(length))
-        res = conn.execute("SELECT 1 FROM urls WHERE short_id = ?", (short_id,)).fetchone()
-        if res is None:
+        cur.execute("SELECT 1 FROM urls WHERE short_id = ?", (short_id,))
+        if cur.fetchone() is None:
             conn.close()
             return short_id
 
 @app.post("/shorten")
-def shorten(req: URLReq):
-    full_url = req.url
+def shorten(req: URLReq, request: Request):
+    full_url = req.url.strip()
+
     if not full_url.startswith(("http://", "https://")):
         full_url = "https://" + full_url
-    
+
     short_id = generate_short_id()
-    
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("INSERT INTO urls (short_id, full_url, clicks) VALUES (?, ?, ?)", (short_id, full_url, 0))
+
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    cur = conn.cursor()
+    cur.execute(
+        "INSERT INTO urls (short_id, full_url, clicks) VALUES (?, ?, 0)",
+        (short_id, full_url)
+    )
     conn.commit()
     conn.close()
-    return {"short_id": short_id}
+
+    base_url = str(request.base_url).rstrip("/")
+
+    return {
+        "short_id": short_id,
+        "short_url": f"{base_url}/{short_id}"
+    }
 
 @app.get("/{short_id}")
-def redirect(short_id: str):
-    conn = sqlite3.connect(DB_PATH)
-    res = conn.execute("SELECT full_url, clicks FROM urls WHERE short_id = ?", (short_id,)).fetchone()
-    
-    if res:
-        full_url, clicks = res
-        conn.execute("UPDATE urls SET clicks = ? WHERE short_id = ?", (clicks + 1, short_id))
-        conn.commit()
+def redirect_to_url(short_id: str):
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT full_url, clicks FROM urls WHERE short_id = ?",
+        (short_id,)
+    )
+    row = cur.fetchone()
+
+    if row is None:
         conn.close()
-        return RedirectResponse(full_url)
-    
+        raise HTTPException(status_code=404, detail="Link not found")
+
+    full_url, clicks = row
+
+    cur.execute(
+        "UPDATE urls SET clicks = clicks + 1 WHERE short_id = ?",
+        (short_id,)
+    )
+    conn.commit()
     conn.close()
-    raise HTTPException(404, "Link not found")
+
+    return RedirectResponse(url=full_url, status_code=302)
 
 @app.get("/stats/{short_id}")
 def stats(short_id: str):
-    conn = sqlite3.connect(DB_PATH)
-    res = conn.execute("SELECT full_url, clicks FROM urls WHERE short_id = ?", (short_id,)).fetchone()
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT full_url, clicks FROM urls WHERE short_id = ?",
+        (short_id,)
+    )
+    row = cur.fetchone()
     conn.close()
-    if res:
-        return {"short_id": short_id, "full_url": res[0], "clicks": res[1]}
-    raise HTTPException(404, "Stats not found")
+
+    if row is None:
+        raise HTTPException(status_code=404, detail="Stats not found")
+
+    full_url, clicks = row
+
+    return {
+        "short_id": short_id,
+        "full_url": full_url,
+        "clicks": clicks
+    }
 
 @app.get("/", response_class=HTMLResponse)
 def ui():
@@ -105,7 +142,7 @@ def ui():
                     body: JSON.stringify({url})
                 });
                 const data = await resp.json();
-                const link = window.location.origin + '/' + data.short_id;
+                const link = data.short_url;
                 const resDiv = document.getElementById('res');
                 resDiv.style.display = 'block';
                 resDiv.innerHTML = `Твоя ссылка: <br><a href="${link}" target="_blank">${link}</a>`;
